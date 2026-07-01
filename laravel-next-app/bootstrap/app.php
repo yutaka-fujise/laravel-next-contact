@@ -13,7 +13,9 @@ return Application::configure(basePath: dirname(__DIR__))
     health: '/up',
 )
     ->withMiddleware(function (Middleware $middleware): void {
-    $middleware->statefulApi();
+    // Phase4: POST /api/contacts の419回避のため一時的に無効化
+    // Phase5: 管理者認証実装時にSanctum設定として再検討する
+    // $middleware->statefulApi();
 })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->shouldRenderJsonWhen(
