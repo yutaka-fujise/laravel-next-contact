@@ -4,8 +4,25 @@ import { useState } from "react";
 import { signIn } from "next-auth/react";
 import { useRouter } from "next/navigation";
 
+const API_BASE_URL =
+  process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost/api";
+
+const BACKEND_URL = API_BASE_URL.replace(/\/api\/?$/, "");
+
+function getCookie(name: string): string | null {
+  const cookies = document.cookie.split("; ");
+  const cookie = cookies.find((row) => row.startsWith(`${name}=`));
+
+  if (!cookie) {
+    return null;
+  }
+
+  return decodeURIComponent(cookie.split("=")[1]);
+}
+
 export default function LoginPage() {
   const router = useRouter();
+
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
@@ -13,10 +30,57 @@ export default function LoginPage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+
     setError("");
     setIsLoading(true);
 
     try {
+      // LaravelからCSRF Cookieを取得
+      const csrfResponse = await fetch(
+        `${BACKEND_URL}/sanctum/csrf-cookie`,
+        {
+          method: "GET",
+          credentials: "include",
+          headers: {
+            Accept: "application/json",
+          },
+        }
+      );
+
+      if (!csrfResponse.ok) {
+        throw new Error("CSRF Cookieの取得に失敗しました");
+      }
+
+      const xsrfToken = getCookie("XSRF-TOKEN");
+
+      if (!xsrfToken) {
+        throw new Error("XSRF-TOKENを取得できませんでした");
+      }
+
+      // Laravel側でログイン
+      const laravelLoginResponse = await fetch(
+        `${API_BASE_URL}/login`,
+        {
+          method: "POST",
+          credentials: "include",
+          headers: {
+            "Content-Type": "application/json",
+            Accept: "application/json",
+            "X-XSRF-TOKEN": xsrfToken,
+          },
+          body: JSON.stringify({
+            email,
+            password,
+          }),
+        }
+      );
+
+      if (!laravelLoginResponse.ok) {
+        setError("メールアドレスまたはパスワードが正しくありません");
+        return;
+      }
+
+      // NextAuth側でもログイン
       const result = await signIn("credentials", {
         email,
         password,
@@ -25,11 +89,13 @@ export default function LoginPage() {
 
       if (result?.error) {
         setError("メールアドレスまたはパスワードが正しくありません");
-      } else {
-        router.push("/");
-        router.refresh();
+        return;
       }
+
+      router.push("/admin");
+      router.refresh();
     } catch (error) {
+      console.error(error);
       setError("ログイン中にエラーが発生しました");
     } finally {
       setIsLoading(false);
@@ -37,66 +103,85 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gray-100">
-      <div className="bg-white p-8 rounded-lg shadow-md w-full max-w-md">
-        <h1 className="text-2xl font-bold text-center mb-6">ログイン</h1>
+    <div className="min-h-screen bg-[#f1ece7] text-[#8b7969]">
+      {/* ヘッダー */}
+      <header className="relative border-b border-[#eee8e3] bg-white py-5">
+        <h1 className="text-center text-3xl font-serif">
+          FashionablyLate
+        </h1>
 
-        {error && (
-          <div className="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded mb-4">
-            {error}
-          </div>
-        )}
+        <button
+          type="button"
+          onClick={() => router.push("/register")}
+          className="absolute right-10 top-1/2 -translate-y-1/2 border border-[#ddd2c8] px-4 py-1 text-sm text-[#b6a79a]"
+        >
+          register
+        </button>
+      </header>
 
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <div>
-            <label
-              htmlFor="email"
-              className="block text-sm font-medium text-gray-700 mb-1"
-            >
-              メールアドレス
-            </label>
-            <input
-              id="email"
-              type="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              required
-              className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
-              placeholder="test@example.com"
-            />
-          </div>
+      <main className="mx-auto max-w-xl px-6 py-8">
+        <h2 className="mb-8 text-center text-3xl font-serif">
+          Login
+        </h2>
 
-          <div>
-            <label
-              htmlFor="password"
-              className="block text-sm font-medium text-gray-700 mb-1"
-            >
-              パスワード
-            </label>
-            <input
-              id="password"
-              type="password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              required
-              className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
-              placeholder="••••••••"
-            />
-          </div>
+        <div className="rounded border border-[#ddd2c8] bg-white px-16 py-12">
+          {error && (
+            <p className="mb-6 text-sm text-red-500">
+              {error}
+            </p>
+          )}
 
-          <button
-            type="submit"
-            disabled={isLoading}
-            className="w-full bg-blue-600 text-white py-2 px-4 rounded-md hover:bg-blue-700 disabled:bg-blue-300 disabled:cursor-not-allowed transition-colors"
-          >
-            {isLoading ? "ログイン中..." : "ログイン"}
-          </button>
-        </form>
+          <form onSubmit={handleSubmit}>
+            <div className="mb-7">
+              <label
+                htmlFor="email"
+                className="mb-2 block text-sm"
+              >
+                メールアドレス
+              </label>
 
-        <p className="mt-4 text-center text-sm text-gray-600">
-          テストアカウント: test@example.com / password
-        </p>
-      </div>
+              <input
+                id="email"
+                type="email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                required
+                placeholder="例: test@example.com"
+                className="w-full bg-[#f4f4f4] px-4 py-3 text-sm outline-none"
+              />
+            </div>
+
+            <div className="mb-10">
+              <label
+                htmlFor="password"
+                className="mb-2 block text-sm"
+              >
+                パスワード
+              </label>
+
+              <input
+                id="password"
+                type="password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                required
+                placeholder="例: coachtech06"
+                className="w-full bg-[#f4f4f4] px-4 py-3 text-sm outline-none"
+              />
+            </div>
+
+            <div className="text-center">
+              <button
+                type="submit"
+                disabled={isLoading}
+                className="bg-[#82756a] px-8 py-2 text-white disabled:opacity-50"
+              >
+                {isLoading ? "ログイン中..." : "ログイン"}
+              </button>
+            </div>
+          </form>
+        </div>
+      </main>
     </div>
   );
 }
