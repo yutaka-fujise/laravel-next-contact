@@ -51,6 +51,21 @@ Route::middleware('auth:sanctum')->get(
     [ContactController::class, 'index']
 );
 
+Route::middleware('auth:sanctum')->get(
+    '/admin/contacts/export',
+    [ContactController::class, 'export']
+);
+
+Route::middleware('auth:sanctum')->get(
+    '/admin/contacts/{contact}',
+    [ContactController::class, 'show']
+);
+
+Route::middleware('auth:sanctum')->delete(
+    '/admin/contacts/{contact}',
+    [ContactController::class, 'destroy']
+);
+
 Route::get('/categories', [CategoryController::class, 'index']);
 
 Route::post('/contacts', [ContactController::class, 'store']);

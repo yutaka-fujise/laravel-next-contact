@@ -14,6 +14,10 @@ type Contact = {
   last_name: string;
   gender: number;
   email: string;
+  tel: string;
+  address: string;
+  building: string | null;
+  detail: string;
   category: Category;
 };
 
@@ -32,6 +36,33 @@ export default function AdminPage() {
   const [gender, setGender] = useState("");
   const [categoryId, setCategoryId] = useState("");
   const [date, setDate] = useState("");
+  const [selectedContact, setSelectedContact] = useState<Contact | null>(null);
+
+  const fetchContactDetail = async (id: number) => {
+    try {
+      const response = await fetch(
+        `${process.env.NEXT_PUBLIC_API_BASE_URL}/admin/contacts/${id}`,
+        {
+          credentials: "include",
+          headers: {
+            Accept: "application/json",
+          },
+        }
+      );
+
+      if (!response.ok) {
+        throw new Error("お問い合わせ詳細の取得に失敗しました");
+      }
+
+      const result: Contact = await response.json();
+
+      setSelectedContact(result);
+      setError("");
+    } catch (error) {
+      console.error(error);
+      setError("お問い合わせ詳細の取得に失敗しました");
+    }
+  };
 
   const fetchContacts = async (page = 1) => {
     try {
@@ -78,6 +109,78 @@ export default function AdminPage() {
     } catch (error) {
       console.error(error);
       setError("お問い合わせ一覧の取得に失敗しました");
+    }
+  };
+
+  const deleteContact = async (id: number) => {
+    try {
+      await fetch("http://localhost/sanctum/csrf-cookie", {
+        credentials: "include",
+      });
+
+      const xsrfToken = document.cookie
+        .split("; ")
+        .find((row) => row.startsWith("XSRF-TOKEN="))
+        ?.split("=")[1];
+
+      const response = await fetch(
+        `${process.env.NEXT_PUBLIC_API_BASE_URL}/admin/contacts/${id}`,
+        {
+          method: "DELETE",
+          credentials: "include",
+          headers: {
+            Accept: "application/json",
+            "X-XSRF-TOKEN": decodeURIComponent(xsrfToken ?? ""),
+          },
+        }
+      );
+
+      if (!response.ok) {
+        throw new Error("お問い合わせの削除に失敗しました");
+      }
+
+      setSelectedContact(null);
+      await fetchContacts(currentPage);
+      setError("");
+    } catch (error) {
+      console.error(error);
+      setError("お問い合わせの削除に失敗しました");
+    }
+  };
+
+  const exportContacts = async () => {
+    try {
+      const response = await fetch(
+        `${process.env.NEXT_PUBLIC_API_BASE_URL}/admin/contacts/export`,
+        {
+          credentials: "include",
+          headers: {
+            Accept: "text/csv",
+          },
+        }
+      );
+
+      if (!response.ok) {
+        throw new Error("CSVエクスポートに失敗しました");
+      }
+
+      const blob = await response.blob();
+      const url = window.URL.createObjectURL(blob);
+
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = "contacts.csv";
+
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+
+      window.URL.revokeObjectURL(url);
+
+      setError("");
+    } catch (error) {
+      console.error(error);
+      setError("CSVエクスポートに失敗しました");
     }
   };
 
@@ -208,6 +311,7 @@ export default function AdminPage() {
         <div className="mb-4 flex items-center justify-between">
           <button
             type="button"
+            onClick={exportContacts}
             className="bg-[#eee9e5] px-5 py-2 text-sm"
           >
             エクスポート
@@ -279,6 +383,7 @@ export default function AdminPage() {
                   <td className="px-6 py-4 text-right">
                     <button
                       type="button"
+                      onClick={() => fetchContactDetail(contact.id)}
                       className="border border-[#e3d8cf] px-4 py-1 text-sm text-[#b29e8c]"
                     >
                       詳細
@@ -290,6 +395,74 @@ export default function AdminPage() {
           </table>
         </div>
       </main>
+
+      {selectedContact && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/30">
+          <div className="relative w-[700px] bg-white px-16 py-12 shadow-lg">
+            <button
+              type="button"
+              onClick={() => setSelectedContact(null)}
+              className="absolute right-6 top-6 flex h-8 w-8 items-center justify-center rounded-full border border-[#8b7969] text-[#8b7969]"
+            >
+              ×
+            </button>
+
+            <div className="space-y-6 text-sm">
+              <div className="grid grid-cols-[180px_1fr]">
+                <p className="font-bold">お名前</p>
+                <p>
+                  {selectedContact.last_name} {selectedContact.first_name}
+                </p>
+              </div>
+
+              <div className="grid grid-cols-[180px_1fr]">
+                <p className="font-bold">性別</p>
+                <p>{genderLabel(selectedContact.gender)}</p>
+              </div>
+
+              <div className="grid grid-cols-[180px_1fr]">
+                <p className="font-bold">メールアドレス</p>
+                <p>{selectedContact.email}</p>
+              </div>
+
+              <div className="grid grid-cols-[180px_1fr]">
+                <p className="font-bold">電話番号</p>
+                <p>{selectedContact.tel}</p>
+              </div>
+
+              <div className="grid grid-cols-[180px_1fr]">
+                <p className="font-bold">住所</p>
+                <p>{selectedContact.address}</p>
+              </div>
+
+              <div className="grid grid-cols-[180px_1fr]">
+                <p className="font-bold">建物名</p>
+                <p>{selectedContact.building || "-"}</p>
+              </div>
+
+              <div className="grid grid-cols-[180px_1fr]">
+                <p className="font-bold">お問い合わせの種類</p>
+                <p>{selectedContact.category.content}</p>
+              </div>
+
+              <div className="grid grid-cols-[180px_1fr]">
+                <p className="font-bold">お問い合わせ内容</p>
+                <p>{selectedContact.detail}</p>
+              </div>
+            </div>
+
+            <div className="mt-10 text-center">
+              <button
+                type="button"
+                onClick={() => deleteContact(selectedContact.id)}
+                className="bg-red-700 px-6 py-2 text-white"
+              >
+                削除
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
