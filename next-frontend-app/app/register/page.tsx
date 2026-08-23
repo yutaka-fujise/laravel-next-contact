@@ -2,11 +2,32 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { useForm } from "react-hook-form";
+import { z } from "zod";
+import { zodResolver } from "@hookform/resolvers/zod";
 
 const API_BASE_URL =
   process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost/api";
 
 const BACKEND_URL = API_BASE_URL.replace(/\/api\/?$/, "");
+
+const registerSchema = z.object({
+  name: z
+    .string()
+    .min(1, "お名前を入力してください"),
+
+  email: z
+    .string()
+    .min(1, "メールアドレスを入力してください")
+    .email("メールアドレスの形式で入力してください"),
+
+  password: z
+    .string()
+    .min(1, "パスワードを入力してください")
+    .min(8, "パスワードは8文字以上で入力してください"),
+});
+
+type RegisterFormData = z.infer<typeof registerSchema>;
 
 function getCookie(name: string): string | null {
   const cookies = document.cookie.split("; ");
@@ -22,15 +43,18 @@ function getCookie(name: string): string | null {
 export default function RegisterPage() {
   const router = useRouter();
 
-  const [name, setName] = useState("");
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
+  const {
+    register,
+    handleSubmit: handleFormSubmit,
+    formState: { errors },
+  } = useForm<RegisterFormData>({
+    resolver: zodResolver(registerSchema),
+  });
+
   const [error, setError] = useState("");
   const [isLoading, setIsLoading] = useState(false);
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-
+  const onSubmit = async (data: RegisterFormData) => {
     setError("");
     setIsLoading(true);
 
@@ -67,9 +91,9 @@ export default function RegisterPage() {
           "X-XSRF-TOKEN": xsrfToken,
         },
         body: JSON.stringify({
-          name,
-          email,
-          password,
+          name: data.name,
+          email: data.email,
+          password: data.password,
         }),
       });
 
@@ -120,7 +144,7 @@ export default function RegisterPage() {
             </p>
           )}
 
-          <form onSubmit={handleSubmit}>
+          <form onSubmit={handleFormSubmit(onSubmit)}>
             <div className="mb-7">
               <label
                 htmlFor="name"
@@ -132,12 +156,16 @@ export default function RegisterPage() {
               <input
                 id="name"
                 type="text"
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                required
+                {...register("name")}
                 placeholder="例: 山田 太郎"
                 className="w-full bg-[#f4f4f4] px-4 py-3 text-sm outline-none"
               />
+
+              {errors.name && (
+                <p className="mt-2 text-sm text-red-500">
+                  {errors.name.message}
+                </p>
+              )}
             </div>
 
             <div className="mb-7">
@@ -150,13 +178,17 @@ export default function RegisterPage() {
 
               <input
                 id="email"
-                type="email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                required
+                type="text"
+                {...register("email")}
                 placeholder="例: test@example.com"
                 className="w-full bg-[#f4f4f4] px-4 py-3 text-sm outline-none"
               />
+
+              {errors.email && (
+                <p className="mt-2 text-sm text-red-500">
+                  {errors.email.message}
+                </p>
+              )}
             </div>
 
             <div className="mb-10">
@@ -170,13 +202,16 @@ export default function RegisterPage() {
               <input
                 id="password"
                 type="password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                required
-                minLength={8}
+                {...register("password")}
                 placeholder="8文字以上で入力してください"
                 className="w-full bg-[#f4f4f4] px-4 py-3 text-sm outline-none"
               />
+
+              {errors.password && (
+                <p className="mt-2 text-sm text-red-500">
+                  {errors.password.message}
+                </p>
+              )}
             </div>
 
             <div className="text-center">

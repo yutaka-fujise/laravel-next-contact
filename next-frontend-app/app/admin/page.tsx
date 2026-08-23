@@ -50,6 +50,11 @@ export default function AdminPage() {
         }
       );
 
+      if (response.status === 401) {
+        window.location.href = "/login";
+        return;
+      }
+
       if (!response.ok) {
         throw new Error("お問い合わせ詳細の取得に失敗しました");
       }
@@ -96,6 +101,11 @@ export default function AdminPage() {
         }
       );
 
+      if (response.status === 401) {
+        window.location.href = "/login";
+        return;
+      }
+
       if (!response.ok) {
         throw new Error("お問い合わせ一覧の取得に失敗しました");
       }
@@ -135,6 +145,11 @@ export default function AdminPage() {
         }
       );
 
+      if (response.status === 401) {
+        window.location.href = "/login";
+        return;
+      }
+
       if (!response.ok) {
         throw new Error("お問い合わせの削除に失敗しました");
       }
@@ -151,18 +166,23 @@ export default function AdminPage() {
   const exportContacts = async () => {
     try {
       const response = await fetch(
-        `${process.env.NEXT_PUBLIC_API_BASE_URL}/admin/contacts/export`,
-        {
-          credentials: "include",
-          headers: {
-            Accept: "text/csv",
-          },
-        }
-      );
+  `${process.env.NEXT_PUBLIC_API_BASE_URL}/admin/contacts/export`,
+  {
+    credentials: "include",
+    headers: {
+      Accept: "text/csv",
+    },
+  }
+);
 
-      if (!response.ok) {
-        throw new Error("CSVエクスポートに失敗しました");
-      }
+if (response.status === 401) {
+  window.location.href = "/login";
+  return;
+}
+
+if (!response.ok) {
+  throw new Error("CSVエクスポートに失敗しました");
+}
 
       const blob = await response.blob();
       const url = window.URL.createObjectURL(blob);
@@ -180,7 +200,7 @@ export default function AdminPage() {
       setError("");
     } catch (error) {
       console.error(error);
-      setError("CSVエクスポートに失敗しました");
+      setError("CSVエクスポートに失敗しました。再度ログインしてください。");
     }
   };
 
@@ -200,6 +220,11 @@ export default function AdminPage() {
           },
         }
       );
+
+      if (response.status === 401) {
+        window.location.href = "/login";
+        return;
+      }
 
       if (!response.ok) {
         throw new Error("お問い合わせ一覧の取得に失敗しました");

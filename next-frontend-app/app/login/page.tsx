@@ -3,11 +3,28 @@
 import { useState } from "react";
 import { signIn } from "next-auth/react";
 import { useRouter } from "next/navigation";
+import { useForm } from "react-hook-form";
+import { z } from "zod";
+import { zodResolver } from "@hookform/resolvers/zod";
 
 const API_BASE_URL =
   process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost/api";
 
 const BACKEND_URL = API_BASE_URL.replace(/\/api\/?$/, "");
+
+const loginSchema = z.object({
+  email: z
+    .string()
+    .min(1, "メールアドレスを入力してください")
+    .email("メールアドレスの形式で入力してください"),
+
+  password: z
+    .string()
+    .min(1, "パスワードを入力してください")
+    .min(8, "パスワードは8文字以上で入力してください"),
+});
+
+type LoginFormData = z.infer<typeof loginSchema>;
 
 function getCookie(name: string): string | null {
   const cookies = document.cookie.split("; ");
@@ -23,14 +40,20 @@ function getCookie(name: string): string | null {
 export default function LoginPage() {
   const router = useRouter();
 
+  const {
+    register,
+    handleSubmit: handleFormSubmit,
+    formState: { errors },
+  } = useForm<LoginFormData>({
+    resolver: zodResolver(loginSchema),
+  });
+
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [isLoading, setIsLoading] = useState(false);
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-
+  const onSubmit = async (data: LoginFormData) => {
     setError("");
     setIsLoading(true);
 
@@ -69,8 +92,8 @@ export default function LoginPage() {
             "X-XSRF-TOKEN": xsrfToken,
           },
           body: JSON.stringify({
-            email,
-            password,
+            email: data.email,
+            password: data.password,
           }),
         }
       );
@@ -82,8 +105,8 @@ export default function LoginPage() {
 
       // NextAuth側でもログイン
       const result = await signIn("credentials", {
-        email,
-        password,
+        email: data.email,
+        password: data.password,
         redirect: false,
       });
 
@@ -131,7 +154,7 @@ export default function LoginPage() {
             </p>
           )}
 
-          <form onSubmit={handleSubmit}>
+          <form onSubmit={handleFormSubmit(onSubmit)}>
             <div className="mb-7">
               <label
                 htmlFor="email"
@@ -142,13 +165,17 @@ export default function LoginPage() {
 
               <input
                 id="email"
-                type="email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                required
+                type="text"
+                {...register("email")}
                 placeholder="例: test@example.com"
                 className="w-full bg-[#f4f4f4] px-4 py-3 text-sm outline-none"
               />
+
+              {errors.email && (
+                <p className="mt-2 text-sm text-red-500">
+                  {errors.email.message}
+                </p>
+              )}
             </div>
 
             <div className="mb-10">
@@ -162,12 +189,16 @@ export default function LoginPage() {
               <input
                 id="password"
                 type="password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                required
+                {...register("password")}
                 placeholder="例: coachtech06"
                 className="w-full bg-[#f4f4f4] px-4 py-3 text-sm outline-none"
               />
+
+              {errors.password && (
+                <p className="mt-2 text-sm text-red-500">
+                  {errors.password.message}
+                </p>
+              )}
             </div>
 
             <div className="text-center">
